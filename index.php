@@ -35,6 +35,8 @@ mysqli_data_seek($products, $start);
 </head>
 <body>
 
+<?php include "includes/cart_icon.php"; ?>
+
 <!-- ===========================
      NAVBAR
 =========================== -->
@@ -90,12 +92,32 @@ mysqli_data_seek($products, $start);
 
             <div class="product-card">
 
-                <div class="product-image">
+                <div class="product-image-container">
 
-                    <img
-                        src="uploads/<?php echo $row['image']; ?>"
-                        alt="<?php echo htmlspecialchars($row['product_name']); ?>"
-                    >
+                    <img src="uploads/<?php echo htmlspecialchars($row['image']); ?>"
+                        alt="Product Image">
+
+                    <form action="/newportal/add_to_my_product.php"
+                        method="POST"
+                        class="add-product-form quick-add-form">
+
+                        <input type="hidden"
+                            name="product_id"
+                            value="<?php echo $row['id']; ?>">
+
+                        <input type="hidden"
+                            name="quantity"
+                            value="1">
+
+                        <button type="submit"
+                                class="quick-add-btn"
+                                aria-label="Add Product">
+
+                            +
+
+                        </button>
+
+                    </form>
 
                 </div>
 

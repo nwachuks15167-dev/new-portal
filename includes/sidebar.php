@@ -10,6 +10,14 @@ require_once "classes/User.php";
 
 // }
 
+if (session_status() == PHP_SESSION_NONE) {
+
+    session_start();
+}
+
+$isLoggedIn = isset($_SESSION['user_id']);
+
+
 $user = new User();
 
 $userData = null;
@@ -69,40 +77,72 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 
     <div class="sidebar-menu">
 
+        
+        <?php if ($isLoggedIn) { ?>
+
         <a href="dashboard.php">
-            <span>🏠</span>
-            <span>Dashboard</span>
+            <i class="fas fa-tachometer-alt"></i>
+            Dashboard
         </a>
 
+    <?php } else { ?>
 
-        <a href="profile.php">
-            <span>👤</span>
-            <span>Profile</span>
+        <a href="index.php">
+            <i class="fas fa-home"></i>
+            Home
         </a>
 
-
-        <a href="products.php">
-            <span>🛍</span>
-            <span>Products</span>
-        </a>
+    <?php } ?>
 
 
-        <a href="my_products.php">
-            <span>📦</span>
-            <span>My Products</span>
-        </a>
+    <!-- Available to everyone -->
 
+    <a href="products.php">
+        <i class="fas fa-box"></i>
+        Products
+    </a>
+
+    <a href="my_products.php">
+        <i class="fas fa-shopping-cart"></i>
+        My Products
+    </a>
+
+
+    <!-- Available to logged-in users only -->
+
+    <?php if ($isLoggedIn) { ?>
 
         <a href="order_history.php">
-            <span>🧾</span>
-            <span>Orders</span>
+            <i class="fas fa-history"></i>
+            Order History
         </a>
 
+        <a href="profile.php">
+            <i class="fas fa-user"></i>
+            Profile
+        </a>
 
         <a href="logout.php">
-            <span>🚪</span>
-            <span>Logout</span>
+            <i class="fas fa-sign-out-alt"></i>
+            Logout
         </a>
+
+    <?php } else { ?>
+
+        <!-- Available to guests only -->
+
+        <a href="login.php">
+            <i class="fas fa-sign-in-alt"></i>
+            Login
+        </a>
+
+        <a href="register.php">
+            <i class="fas fa-user-plus"></i>
+            Register
+        </a>
+
+    <?php } ?>
+
 
     </div>
 

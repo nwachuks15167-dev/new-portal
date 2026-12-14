@@ -9,21 +9,21 @@ class product extends Database{
     }
 
    public function getallproduct()
-{
-    $sql = "SELECT *
-            FROM products
-            WHERE is_deleted = 0
-            ORDER BY id DESC";
-
-    $result = mysqli_query($this->conn, $sql);
-
-    if(!$result)
     {
-        return false;
-    }
+        $sql = "SELECT *
+                FROM products
+                WHERE is_deleted = 0
+                ORDER BY id DESC";
 
-    return $result;
-}
+        $result = mysqli_query($this->conn, $sql);
+
+        if(!$result)
+        {
+            return false;
+        }
+
+        return $result;
+    }
 
     public function addproduct($user_id, $product_name, $price, $description, $image, $quantity, $category)
     {
@@ -96,16 +96,16 @@ class product extends Database{
     }
 
 
-public function deleteProduct($product_id)
-{
-    $product_id = (int) $product_id;
+    public function deleteProduct($product_id)
+    {
+        $product_id = (int) $product_id;
 
-    $sql = "UPDATE products
-            SET is_deleted = 1
-            WHERE id = '$product_id'";
+        $sql = "UPDATE products
+                SET is_deleted = 1
+                WHERE id = '$product_id'";
 
-    return mysqli_query($this->conn, $sql);
-}
+        return mysqli_query($this->conn, $sql);
+    }
 
 
     public function deletemyproduct($user_id, $product_id)
@@ -222,222 +222,225 @@ public function deleteProduct($product_id)
         return mysqli_query($this->conn, $sql);
     }
 
+    
     public function mergeSessionCart($user_id, $session_cart)
-{
-    if (empty($session_cart)) {
-        return true;
-    }
+    {
+        $user_id = (int) $user_id;
 
-    mysqli_begin_transaction($this->conn);
+        if ($user_id < 1) {
+            return false;
+        }
 
-    try {
+        if (empty($session_cart)) {
+            return true;
+        }
+
+        // Start transaction
+        $this->conn->begin_transaction();
+
         foreach ($session_cart as $product_id => $quantity) {
+
             $product_id = (int) $product_id;
             $quantity = (int) $quantity;
-            $user_id = (int) $user_id;
 
             if ($product_id < 1 || $quantity < 1) {
-                throw new Exception("Invalid product or quantity.");
+                $this->conn->rollback();
+                return false;
             }
 
-            // Check the product and available stock
-            $stmt = mysqli_prepare(
-                $this->conn,
-                "SELECT quantity FROM products WHERE id = ?"
-            );
+            // Check product and available stock
+            $sql = "SELECT quantity
+                    FROM products
+                    WHERE id = $product_id
+                    AND is_deleted = 0
+                    FOR UPDATE";
 
-            mysqli_stmt_bind_param($stmt, "i", $product_id);
-            mysqli_stmt_execute($stmt);
-            $result = mysqli_stmt_get_result($stmt);
+            $result = mysqli_query($this->conn, $sql);
+
+            if (!$result) {
+                $this->conn->rollback();
+                return false;
+            }
+
             $product = mysqli_fetch_assoc($result);
-            mysqli_stmt_close($stmt);
 
             if (!$product) {
-                throw new Exception("Product not found.");
+                $this->conn->rollback();
+                return false;
             }
 
             $stock = (int) $product['quantity'];
 
-            // Check whether this user already has the product
-            $stmt = mysqli_prepare(
-                $this->conn,
-                "SELECT quantity FROM user_products
-                 WHERE user_id = ? AND product_id = ?"
-            );
+            // Check existing user product
+            $sql = "SELECT quantity
+                    FROM user_products
+                    WHERE user_id = $user_id
+                    AND product_id = $product_id
+                    FOR UPDATE";
 
-            mysqli_stmt_bind_param(
-                $stmt,
-                "ii",
-                $user_id,
-                $product_id
-            );
+            $result = mysqli_query($this->conn, $sql);
 
-            mysqli_stmt_execute($stmt);
-            $result = mysqli_stmt_get_result($stmt);
-            $existing = mysqli_fetch_assoc($result);
-            mysqli_stmt_close($stmt);
-
-            $old_quantity = $existing
-                ? (int) $existing['quantity']
-                : 0;
-
-            $new_quantity = $old_quantity + $quantity;
-
-            // Do not allow the cart quantity to exceed stock
-            if ($new_quantity > $stock) {
-                throw new Exception(
-                    "There is not enough stock for product ID $product_id."
-                );
+            if (!$result) {
+                $this->conn->rollback();
+                return false;
             }
+
+            $existing = mysqli_fetch_assoc($result);
+
+            $old_quantity = 0;
 
             if ($existing) {
-                // Update the existing cart row
-                $stmt = mysqli_prepare(
-                    $this->conn,
-                    "UPDATE user_products
-                     SET quantity = ?
-                     WHERE user_id = ? AND product_id = ?"
-                );
+                $old_quantity = (int) $existing['quantity'];
+            }
 
-                mysqli_stmt_bind_param(
-                    $stmt,
-                    "iii",
-                    $new_quantity,
-                    $user_id,
-                    $product_id
-                );
+            // Calculate new quantity
+            $new_quantity = $old_quantity + $quantity;
+
+            // Check available stock
+            if ($new_quantity > $stock) {
+                $this->conn->rollback();
+                return false;
+            }
+
+            // Update existing product or insert a new one
+            if ($existing) {
+
+                $sql = "UPDATE user_products
+                        SET quantity = $new_quantity
+                        WHERE user_id = $user_id
+                        AND product_id = $product_id";
+
             } else {
-                // Add a new cart row
-                $stmt = mysqli_prepare(
-                    $this->conn,
-                    "INSERT INTO user_products
-                     (user_id, product_id, quantity)
-                     VALUES (?, ?, ?)"
-                );
 
-                mysqli_stmt_bind_param(
-                    $stmt,
-                    "iii",
-                    $user_id,
-                    $product_id,
-                    $quantity
-                );
+                $sql = "INSERT INTO user_products
+                        (user_id, product_id, quantity)
+                        VALUES ($user_id, $product_id, $quantity)";
             }
 
-            if (!mysqli_stmt_execute($stmt)) {
-                mysqli_stmt_close($stmt);
-                throw new Exception("Unable to save cart product.");
+            $result = mysqli_query($this->conn, $sql);
+
+            if (!$result) {
+                $this->conn->rollback();
+                return false;
             }
-
-            mysqli_stmt_close($stmt);
         }
 
-        mysqli_commit($this->conn);
-        return true;
-
-    } catch (Throwable $e) {
-        mysqli_rollback($this->conn);
-        return false;
-    }
-}
-
-
-public function addQuantityToMyProducts($user_id, $product_id, $quantity)
-{
-    $user_id = (int) $user_id;
-    $product_id = (int) $product_id;
-    $quantity = (int) $quantity;
-
-    if ($user_id < 1 || $product_id < 1 || $quantity < 1) {
-        return false;
-    }
-
-    $this->conn->begin_transaction();
-
-    try {
-        $sql = "SELECT quantity
-                FROM products
-                WHERE id = ?
-                AND is_deleted = 0
-                FOR UPDATE";
-
-        $stmt = mysqli_prepare($this->conn, $sql);
-        mysqli_stmt_bind_param($stmt, "i", $product_id);
-        mysqli_stmt_execute($stmt);
-
-        $result = mysqli_stmt_get_result($stmt);
-        $productData = mysqli_fetch_assoc($result);
-        mysqli_stmt_close($stmt);
-
-        if (!$productData) {
-            throw new Exception("Product not found.");
-        }
-
-        $stock = (int) $productData['quantity'];
-
-        $sql = "SELECT quantity
-                FROM user_products
-                WHERE user_id = ? AND product_id = ?
-                FOR UPDATE";
-
-        $stmt = mysqli_prepare($this->conn, $sql);
-        mysqli_stmt_bind_param($stmt, "ii", $user_id, $product_id);
-        mysqli_stmt_execute($stmt);
-
-        $result = mysqli_stmt_get_result($stmt);
-        $existing = mysqli_fetch_assoc($result);
-        mysqli_stmt_close($stmt);
-
-        $current = $existing ? (int) $existing['quantity'] : 0;
-
-        if (($current + $quantity) > $stock) {
-            throw new Exception("Selected quantity exceeds stock.");
-        }
-
-        if ($existing) {
-            $newQuantity = $current + $quantity;
-
-            $sql = "UPDATE user_products
-                    SET quantity = ?
-                    WHERE user_id = ? AND product_id = ?";
-
-            $stmt = mysqli_prepare($this->conn, $sql);
-            mysqli_stmt_bind_param(
-                $stmt,
-                "iii",
-                $newQuantity,
-                $user_id,
-                $product_id
-            );
-        } else {
-            $sql = "INSERT INTO user_products
-                    (user_id, product_id, quantity)
-                    VALUES (?, ?, ?)";
-
-            $stmt = mysqli_prepare($this->conn, $sql);
-            mysqli_stmt_bind_param(
-                $stmt,
-                "iii",
-                $user_id,
-                $product_id,
-                $quantity
-            );
-        }
-
-        if (!mysqli_stmt_execute($stmt)) {
-            mysqli_stmt_close($stmt);
-            throw new Exception("Unable to save quantity.");
-        }
-
-        mysqli_stmt_close($stmt);
+        // Save all changes
         $this->conn->commit();
 
         return true;
-
-    } catch (Throwable $e) {
-        $this->conn->rollback();
-        return false;
     }
-}
 
+    public function addQuantityToMyProducts($user_id, $product_id, $quantity)
+    {
+        $user_id = (int) $user_id;
+        $product_id = (int) $product_id;
+        $quantity = (int) $quantity;
+
+        if ($user_id < 1 || $product_id < 1 || $quantity < 1) {
+            return false;
+        }
+
+        // Start transaction
+        $this->conn->begin_transaction();
+
+        // Get available product stock
+        $sql = "SELECT quantity
+                FROM products
+                WHERE id = $product_id
+                AND is_deleted = 0
+                FOR UPDATE";
+
+        $result = mysqli_query($this->conn, $sql);
+
+        if (!$result) {
+            $this->conn->rollback();
+            return false;
+        }
+
+        $product = mysqli_fetch_assoc($result);
+
+        if (!$product) {
+            $this->conn->rollback();
+            return false;
+        }
+
+        $stock = (int) $product['quantity'];
+
+        // Check user's existing product quantity
+        $sql = "SELECT quantity
+                FROM user_products
+                WHERE user_id = $user_id
+                AND product_id = $product_id
+                FOR UPDATE";
+
+        $result = mysqli_query($this->conn, $sql);
+
+        if (!$result) {
+            $this->conn->rollback();
+            return false;
+        }
+
+        $existing = mysqli_fetch_assoc($result);
+
+        $current = 0;
+
+        if ($existing) {
+            $current = (int) $existing['quantity'];
+        }
+
+        // Calculate new quantity
+        $newQuantity = $current + $quantity;
+
+        // Check available stock
+        if ($newQuantity > $stock) {
+            $this->conn->rollback();
+            return false;
+        }
+
+        // Update existing product or insert a new one
+        if ($existing) {
+
+            $sql = "UPDATE user_products
+                    SET quantity = $newQuantity
+                    WHERE user_id = $user_id
+                    AND product_id = $product_id";
+
+        } else {
+
+            $sql = "INSERT INTO user_products
+                    (user_id, product_id, quantity)
+                    VALUES ($user_id, $product_id, $quantity)";
+        }
+
+        $result = mysqli_query($this->conn, $sql);
+
+        if (!$result) {
+            $this->conn->rollback();
+            return false;
+        }
+
+        // Save all changes
+        $this->conn->commit();
+
+        return true;
+    }
+
+    public function getCartQuantity($user_id)
+    {
+        $user_id = (int) $user_id;
+
+        $sql = "SELECT COALESCE(SUM(user_products.quantity), 0) AS total
+                FROM user_products
+                INNER JOIN products
+                ON user_products.product_id = products.id
+                WHERE user_products.user_id = $user_id
+                AND products.is_deleted = 0";
+
+        $result = mysqli_query($this->conn, $sql);
+
+        $row = mysqli_fetch_assoc($result);
+
+        return (int) $row['total'];
+    }
 }

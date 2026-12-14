@@ -24,7 +24,7 @@ if(!$productData)
 </head>
 
 <body>
-
+<?php include "includes/cart_icon.php"; ?>
 <div class="product-card">
 
     <img 
@@ -67,29 +67,28 @@ $stock = (int) $productData['quantity'];
 ?>
 
 
-<form action="add_to_my_product.php" method="POST">
+<form action="/newportal/add_to_my_product.php"
+      method="POST"
+      class="add-product-form">
 
-    <input
-        type="hidden"
-        name="product_id"
-        value="<?php echo (int) $productData['id']; ?>"
-    >
+    <input type="hidden"
+           name="product_id"
+           value="<?php echo $productData['id']; ?>">
 
-    <label for="quantity">Quantity:</label>
+    <label>Quantity:</label>
 
-    <input
-        type="number"
-        id="quantity"
-        name="quantity"
-        value="1"
-        min="1"
-        max="<?php echo (int) $productData['quantity']; ?>"
-        required
-    >
+    <input type="number"
+           name="quantity"
+           value="1"
+           min="1"
+           max="<?php echo $productData['quantity']; ?>"
+           required>
 
-    <button type="submit" class="btn add-btn">
-        Add to My Products
+    <button type="submit" class="btn add">
+        Add Product
     </button>
+
+    <p class="cart-message"></p>
 
 </form>
 

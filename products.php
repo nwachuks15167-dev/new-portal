@@ -33,7 +33,7 @@ else {
 </head>
 
 <body>
-
+    <?php include "includes/cart_icon.php"; ?>
     <?php include "includes/sidebar.php"; ?>
     
 <div class="main-content" id="mainContent">
@@ -58,46 +58,61 @@ else {
 
     <?php while ($row = mysqli_fetch_assoc($products)) { ?>
 
-        <div class="card">
+<div class="product-card">
 
-            <img
-                src="uploads/<?php echo htmlspecialchars($row['image']); ?>"
-                alt="<?php echo htmlspecialchars($row['product_name']); ?>"
-            >
+    <div class="product-image-container">
 
-            <h3>
-                <?php echo htmlspecialchars($row['product_name']); ?>
-            </h3>
+        <a href="product_details.php?id=<?php echo $row['id']; ?>">
 
-            <p class="price">
-                ₦<?php echo number_format($row['price']); ?>
-            </p>
+            <img src="uploads/<?php echo htmlspecialchars($row['image']); ?>"
+             alt="Product Image">
 
-            <!-- View Product -->
-            <a
-                href="product_details.php?id=<?php echo (int)$row['id']; ?>"
-                class="view-btn">
-                View Product
-            </a>
+        </a>
 
-            <!-- Add to My Products -->
-            <form action="add_to_my_product.php" method="POST">
+        <form action="/newportal/add_to_my_product.php"
+              method="POST"
+              class="add-product-form quick-add-form">
 
-                <input
-                    type="hidden"
-                    name="product_id"
-                    value="<?php echo (int)$row['id']; ?>"
-                >
+            <input type="hidden"
+                   name="product_id"
+                   value="<?php echo $row['id']; ?>">
 
-                <input type="hidden" name="quantity" value="1">
+            <input type="hidden"
+                   name="quantity"
+                   value="1">
 
-                <button type="submit" class="btn add-btn">
-                    Add to My Products
-                </button>
+            <button type="submit"
+                    class="quick-add-btn"
+                    aria-label="Add Product">
 
-            </form>
+                +
 
-        </div>
+            </button>
+
+        </form>
+
+    </div>
+
+    <h3>
+        <?php echo htmlspecialchars($row['product_name']); ?>
+    </h3>
+
+    <p>
+        ₦<?php echo number_format($row['price'], 2); ?>
+    </p>
+
+    <p>
+        <?php echo htmlspecialchars($row['category']); ?>
+    </p>
+
+    <a href="product_details.php?id=<?php echo $row['id']; ?>"
+       class="view-btn">
+
+        View Details
+
+    </a>
+
+</div>
 
     <?php } ?>
 
